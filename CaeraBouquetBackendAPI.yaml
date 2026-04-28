@@ -1,0 +1,855 @@
+openapi: 3.0.3
+info:
+  title: CaeraBouquet Backend API
+  version: 1.0.0
+  description: |-
+    Dokumentasi REST API untuk layanan backend **Caera Bouquet**, platform pemesanan bouquet berbasis web yang mendukung pengelolaan akun pengguna, katalog produk, transaksi pesanan, serta integrasi rekomendasi berbasis machine learning.
+
+    Spesifikasi ini disusun sebagai acuan integrasi antara backend, frontend, dan kebutuhan pengujian API. Setiap endpoint dirancang untuk mendukung alur bisnis utama Caera Bouquet, mulai dari penayangan katalog, proses autentikasi, pembuatan pesanan, hingga penyajian rekomendasi produk.
+
+    **Ruang lingkup dokumentasi:**
+    - autentikasi pengguna dan pengelolaan token akses
+    - profil pengguna yang sedang terautentikasi
+    - katalog kategori dan produk bouquet
+    - pembuatan serta riwayat pesanan pelanggan
+    - integrasi layanan rekomendasi machine learning
+
+    **Catatan penggunaan:**
+    - seluruh endpoint API tersedia di bawah prefix `/api/`
+    - autentikasi menggunakan skema `Bearer Token`
+    - format pertukaran data menggunakan `JSON`
+    - beberapa endpoint memerlukan hak akses pengguna yang sudah login
+  contact:
+    name: Tim Pengembang Caera Bouquet
+    email: dev@caera.com
+    url: https://www.api.caera.com
+paths:
+  /api/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: Endpoint login untuk memperoleh `access token` dan `refresh token`
+        menggunakan email dan kata sandi pengguna.
+      summary: Masuk ke sistem dan mendapatkan token JWT
+      tags:
+      - Autentikasi
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenPairRequestRequest'
+            examples:
+              ContohRequestLogin:
+                value:
+                  email: hannanime12@caera.my.id
+                  password: Annah123#
+                summary: Contoh Request Login
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenPairRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenPairRequestRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPairResponse'
+              examples:
+                ContohResponsLoginBerhasil:
+                  value:
+                    refresh: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.refresh-token
+                    access: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.access-token
+                  summary: Contoh Respons Login Berhasil
+          description: Login berhasil dan token JWT dikembalikan.
+        '401':
+          description: Email atau kata sandi tidak valid.
+  /api/auth/register/:
+    post:
+      operationId: auth_register_create
+      description: Endpoint ini digunakan untuk membuat akun baru dengan email, nama,
+        dan kata sandi yang tervalidasi.
+      summary: Mendaftarkan akun pengguna baru
+      tags:
+      - Autentikasi
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              ContohRequestRegistrasi:
+                value:
+                  email: hannanime12@caera.my.id
+                  name: Hanna Fernanda
+                  password: Annah123#
+                summary: Contoh Request Registrasi
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterSuccessResponse'
+              examples:
+                ContohResponsRegistrasiBerhasil:
+                  value:
+                    message: User registered successfully
+                  summary: Contoh Respons Registrasi Berhasil
+          description: Registrasi berhasil dan akun pengguna telah dibuat.
+        '400':
+          description: Data registrasi tidak valid.
+  /api/auth/token/refresh/:
+    post:
+      operationId: auth_token_refresh_create
+      description: Endpoint ini digunakan untuk menghasilkan access token baru dari
+        refresh token yang masih valid.
+      summary: Memperbarui access token
+      tags:
+      - Autentikasi
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequestRequest'
+            examples:
+              ContohRequestRefreshToken:
+                value:
+                  refresh: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.refresh-token
+                summary: Contoh Request Refresh Token
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequestRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefreshResponse'
+              examples:
+                ContohResponsRefreshTokenBerhasil:
+                  value:
+                    access: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.access-token-baru
+                  summary: Contoh Respons Refresh Token Berhasil
+          description: Access token baru berhasil dibuat.
+        '401':
+          description: Refresh token tidak valid atau sudah kedaluwarsa.
+  /api/auth/verify-email/:
+    get:
+      operationId: auth_verify_email_retrieve
+      description: Endpoint ini memverifikasi email pengguna berdasarkan token yang
+        dikirim melalui email registrasi.
+      summary: Memverifikasi email pengguna
+      parameters:
+      - in: query
+        name: token
+        schema:
+          type: string
+        description: Token verifikasi email yang dikirim melalui email pengguna.
+        required: true
+        examples:
+          ContohURLVerifikasiEmail:
+            value: /api/auth/verify-email/?token=9a3a1d9f6e4d4c67b5933c70ef4d24d1
+            summary: Contoh URL Verifikasi Email
+      tags:
+      - Autentikasi
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyEmailResponse'
+              examples:
+                ContohResponsVerifikasiBerhasil:
+                  value:
+                    message: Email berhasil diverifikasi.
+                  summary: Contoh Respons Verifikasi Berhasil
+          description: Email pengguna berhasil diverifikasi.
+        '400':
+          description: Token verifikasi tidak valid atau sudah digunakan.
+  /api/categories/:
+    get:
+      operationId: categories_list
+      description: Endpoint publik untuk menampilkan seluruh kategori bouquet yang
+        tersedia pada katalog.
+      summary: Melihat daftar kategori produk
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Katalog
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCategoryList'
+          description: ''
+  /api/categories/{id}/:
+    get:
+      operationId: categories_retrieve
+      description: Endpoint publik untuk menampilkan detail satu kategori produk berdasarkan
+        ID.
+      summary: Melihat detail kategori produk
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this category.
+        required: true
+      tags:
+      - Katalog
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+  /api/health/:
+    get:
+      operationId: health_retrieve
+      description: Endpoint ringan untuk memeriksa apakah service backend berjalan.
+      summary: Health check aplikasi
+      tags:
+      - System
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCheckResponse'
+          description: ''
+  /api/orders/:
+    get:
+      operationId: orders_list
+      description: Endpoint ini menampilkan daftar pesanan milik pengguna yang sedang
+        login, diurutkan dari yang terbaru. Mendukung pagination default, filter status,
+        pencarian nama produk, dan pengurutan hasil.
+      summary: Melihat riwayat pesanan pengguna
+      parameters:
+      - in: query
+        name: ordering
+        schema:
+          type: string
+        description: Urutkan hasil dengan `created_at`, `-created_at`, `total_price`,
+          atau `-total_price`.
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Nomor halaman hasil pagination. Ukuran halaman mengikuti konfigurasi
+          backend.
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Cari pesanan berdasarkan nama produk pada transaksi.
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: Filter pesanan berdasarkan status, misalnya `created`, `paid`,
+          atau `cancelled`.
+      tags:
+      - Pesanan
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderListList'
+              examples:
+                ContohResponsRiwayatPesanan:
+                  value:
+                    count: 123
+                    next: http://api.example.org/accounts/?page=4
+                    previous: http://api.example.org/accounts/?page=2
+                    results:
+                    - - order_id: 12
+                        product_name: Rose Bouquet Deluxe
+                        quantity: 2
+                        status: created
+                        created_at: '2026-03-24T23:40:00+07:00'
+                  summary: Contoh Respons Riwayat Pesanan
+          description: ''
+        '401':
+          description: Autentikasi diperlukan untuk melihat riwayat pesanan.
+    post:
+      operationId: orders_create
+      description: Endpoint ini membuat pesanan baru untuk satu produk, mencatat transaksi,
+        dan mengurangi stok produk secara atomik.
+      summary: Membuat pesanan baru
+      tags:
+      - Pesanan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+            examples:
+              ContohRequestMembuatPesanan:
+                value:
+                  product_id: 3
+                  quantity: 2
+                  delivery_address: Jl. Melati No. 8, Jakarta
+                  notes: Mohon dikirim sebelum pukul 17.00
+                summary: Contoh Request Membuat Pesanan
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCreateSuccessResponse'
+              examples:
+                ContohResponsPesananBerhasil:
+                  value:
+                    order_id: 12
+                    status: created
+                  summary: Contoh Respons Pesanan Berhasil
+          description: Pesanan berhasil dibuat.
+        '400':
+          description: Data pesanan tidak valid atau stok tidak mencukupi.
+        '401':
+          description: Autentikasi diperlukan untuk membuat pesanan.
+  /api/products/:
+    get:
+      operationId: products_list
+      description: Endpoint publik untuk menampilkan daftar produk bouquet yang tersedia
+        di katalog. Mendukung pagination default, filter kategori, pencarian nama/deskripsi,
+        serta pengurutan hasil.
+      summary: Melihat daftar produk bouquet
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+        description: Filter produk berdasarkan ID kategori.
+      - in: query
+        name: ordering
+        schema:
+          type: string
+        description: Urutkan hasil dengan `price`, `-price`, `created_at`, atau `-created_at`.
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Nomor halaman hasil pagination. Ukuran halaman mengikuti konfigurasi
+          backend.
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Cari produk berdasarkan nama atau deskripsi.
+      tags:
+      - Katalog
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductList'
+          description: ''
+  /api/products/{id}/:
+    get:
+      operationId: products_retrieve
+      description: Endpoint publik untuk menampilkan detail satu produk bouquet berdasarkan
+        ID.
+      summary: Melihat detail produk bouquet
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this product.
+        required: true
+      tags:
+      - Katalog
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+  /api/recommendations/:
+    get:
+      operationId: recommendations_retrieve
+      description: 'Endpoint ini meneruskan permintaan ke layanan machine learning.
+        Gunakan salah satu parameter: `product_id` atau `event_type`.'
+      summary: Mendapatkan rekomendasi produk
+      parameters:
+      - in: query
+        name: event_type
+        schema:
+          type: string
+        description: 'Jenis acara untuk menghasilkan rekomendasi. Contoh: `birthday`
+          atau `wedding`.'
+      - in: query
+        name: product_id
+        schema:
+          type: string
+        description: 'ID produk acuan. Dapat berupa ID internal backend (contoh: `12`)
+          atau ID eksternal ML (contoh: `B004`).'
+      - in: query
+        name: top_n
+        schema:
+          type: integer
+        description: 'Jumlah maksimum rekomendasi yang ingin dikembalikan. Nilai bawaan:
+          `5`.'
+      tags:
+      - Rekomendasi ML
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationResponse'
+              examples:
+                ContohResponsRekomendasiBerhasil:
+                  value:
+                    recommendations:
+                    - id: 12
+                      product_id: B004
+                      name: Birthday Bouquet
+                      price: 125000
+                    - id: 24
+                      product_id: B010
+                      name: Rose Premium Bouquet
+                      price: 175000
+                  summary: Contoh Respons Rekomendasi Berhasil
+          description: Daftar rekomendasi berhasil dikembalikan.
+        '400':
+          description: Parameter `product_id` atau `event_type` belum diberikan.
+        '503':
+          description: Layanan machine learning sedang tidak tersedia.
+  /api/users/profile/:
+    get:
+      operationId: users_profile_retrieve
+      description: Endpoint ini mengembalikan data profil milik pengguna yang sedang
+        terautentikasi.
+      summary: Mengambil profil pengguna saat ini
+      tags:
+      - Pengguna
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+          description: ''
+        '401':
+          description: Autentikasi diperlukan untuk mengakses profil pengguna.
+components:
+  schemas:
+    Category:
+      type: object
+      description: |-
+        Menyajikan data kategori secara ringkas untuk katalog.
+
+        Serializer ini digunakan saat frontend membutuhkan identitas dasar
+        kategori tanpa memuat informasi tambahan yang tidak diperlukan.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+      required:
+      - id
+      - name
+    HealthCheckResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - status
+      - timestamp
+    OrderCreateRequest:
+      type: object
+      description: |-
+        Memvalidasi data input untuk pembuatan pesanan baru.
+
+        Serializer ini menerima informasi dasar pesanan yang dibutuhkan
+        backend sebelum transaksi disimpan ke database.
+      properties:
+        product_id:
+          type: integer
+        quantity:
+          type: integer
+          maximum: 50
+          minimum: 1
+        delivery_address:
+          type: string
+        notes:
+          type: string
+      required:
+      - product_id
+      - quantity
+    OrderCreateSuccessResponse:
+      type: object
+      properties:
+        order_id:
+          type: integer
+          description: ID pesanan yang berhasil dibuat.
+        status:
+          type: string
+          description: Status awal pesanan setelah dibuat.
+      required:
+      - order_id
+      - status
+    OrderList:
+      type: object
+      description: |-
+        Menyajikan ringkasan pesanan pada halaman riwayat pengguna.
+
+        Serializer ini menyederhanakan data order dengan menampilkan produk
+        pertama, jumlah item, status, dan waktu pembuatan pesanan.
+      properties:
+        order_id:
+          type: integer
+        product_name:
+          type: string
+          description: |-
+            Mengambil nama produk pertama dari transaksi pesanan.
+
+            Args:
+                obj (Order): Objek pesanan yang sedang diserialisasi.
+
+            Returns:
+                str: Nama produk pertama atau fallback jika data tidak tersedia.
+          readOnly: true
+        quantity:
+          type: integer
+          description: |-
+            Mengambil jumlah item dari transaksi pertama pada pesanan.
+
+            Args:
+                obj (Order): Objek pesanan yang sedang diserialisasi.
+
+            Returns:
+                int: Jumlah item pada transaksi pertama atau `0` bila kosong.
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - order_id
+      - product_name
+      - quantity
+    PaginatedCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    PaginatedOrderListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderList'
+    PaginatedProductList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    Product:
+      type: object
+      description: |-
+        Menyajikan data produk untuk kebutuhan katalog publik.
+
+        Serializer ini menampilkan informasi inti produk yang relevan bagi
+        pelanggan saat melihat daftar maupun detail produk.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_product_id:
+          type: string
+          nullable: true
+          maxLength: 20
+        name:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        category:
+          type: string
+          readOnly: true
+        description:
+          type: string
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 200
+      required:
+      - category
+      - description
+      - id
+      - name
+      - price
+    RecommendationResponse:
+      type: object
+      properties:
+        recommendations:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: Daftar produk yang direkomendasikan oleh layanan machine learning.
+      required:
+      - recommendations
+    RegisterRequest:
+      type: object
+      description: |-
+        Memvalidasi data registrasi dan membuat akun pengguna baru.
+
+        Serializer ini digunakan pada endpoint pendaftaran agar input dasar
+        pengguna tervalidasi sebelum akun disimpan ke database.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - email
+      - name
+      - password
+    RegisterSuccessResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Pesan sukses setelah registrasi berhasil.
+      required:
+      - message
+    StatusEnum:
+      enum:
+      - created
+      - processing
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `created` - Dibuat
+        * `processing` - Diproses
+        * `completed` - Selesai
+        * `cancelled` - Dibatalkan
+    TokenPairRequestRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          description: Alamat email pengguna yang terdaftar.
+        password:
+          type: string
+          minLength: 1
+          description: Kata sandi akun pengguna.
+      required:
+      - email
+      - password
+    TokenPairResponse:
+      type: object
+      properties:
+        refresh:
+          type: string
+          description: Refresh token untuk memperoleh access token baru.
+        access:
+          type: string
+          description: Access token yang digunakan pada header Authorization.
+      required:
+      - access
+      - refresh
+    TokenRefreshRequestRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+          description: Refresh token yang masih valid.
+      required:
+      - refresh
+    TokenRefreshResponse:
+      type: object
+      properties:
+        access:
+          type: string
+          description: Access token baru hasil pembaruan refresh token.
+      required:
+      - access
+    UserProfile:
+      type: object
+      description: |-
+        Menyajikan data profil ringkas untuk pengguna yang sedang login.
+
+        Serializer ini mengembalikan informasi identitas dasar yang aman
+        ditampilkan pada endpoint profil pengguna.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+      - id
+      - name
+    VerifyEmailResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Pesan hasil verifikasi email.
+      required:
+      - message
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+tags:
+- name: Autentikasi
+  description: Endpoint untuk registrasi, login, dan pembaruan token akses.
+- name: Pengguna
+  description: Endpoint untuk mengambil informasi profil pengguna yang sedang login.
+- name: Katalog
+  description: Endpoint publik untuk melihat kategori dan produk bouquet.
+- name: Pesanan
+  description: Endpoint untuk membuat pesanan baru dan melihat riwayat pesanan pengguna.
+- name: Rekomendasi ML
+  description: Endpoint integrasi machine learning untuk memberikan rekomendasi produk.
